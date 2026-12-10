@@ -10,8 +10,10 @@
     // JSON files are read from node_modules by tools/generate-imports.mjs
     "emojibase-data",
     // referenced by name as a formatter in .markdownlint-cli2.mjs
-    "markdownlint-cli2-formatter-template"
+    "markdownlint-cli2-formatter-template",
+    // pinned directly so MintMaker controls the OSV DB version; imported via @mintmaker/osv-offline
+    "@mintmaker/osv-offline-db",
   ],
   // external tools installed by mise, not npm
-  "ignoreBinaries": ["uv", "mise"]
+  "ignoreBinaries": ["uv", "mise"],
 }
