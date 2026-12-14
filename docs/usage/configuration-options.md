@@ -4269,6 +4269,15 @@ The `sourceUrl` field supports template compilation, allowing you to dynamically
 
 In the example above, a package name like `hashicorp/aws` will be transformed to `https://github.com/hashicorp/terraform-provider-aws`.
 
+## `parallelRunPruneStaleBranches`
+
+Set to `true` to enable an alternative approach to pruning stale branches.
+
+In this approach, Renovate will only prune stale branches belonging to the one base branch it is renovating.
+The `pruneStaleBranches` option must be enabled for this to have any effect.
+
+This is useful when running Renovate in parallel across multiple base branches, as it prevents Renovate from pruning branches from other base branches that it is not currently processing.
+
 ## `patch`
 
 Add to this object if you wish to define rules that apply only to patch updates.
