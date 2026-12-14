@@ -8,6 +8,7 @@ import * as _composer from '../../../../modules/manager/composer/index.ts';
 import * as _gitSubmodules from '../../../../modules/manager/git-submodules/index.ts';
 import * as _gomod from '../../../../modules/manager/gomod/index.ts';
 import * as _helmv3 from '../../../../modules/manager/helmv3/index.ts';
+import * as managerModule from '../../../../modules/manager/index.ts';
 import * as _mise from '../../../../modules/manager/mise/index.ts';
 import * as _npm from '../../../../modules/manager/npm/index.ts';
 import * as _pep621 from '../../../../modules/manager/pep621/index.ts';
@@ -21,7 +22,11 @@ import type {
 } from '../../../../modules/manager/types.ts';
 import type { BranchConfig, BranchUpgradeConfig } from '../../../types.ts';
 import * as _autoReplace from './auto-replace.ts';
-import { getUpdatedPackageFiles } from './get-updated.ts';
+import {
+  getUpdatedPackageFiles,
+  managerUpdateArtifacts,
+} from './get-updated.ts';
+import * as rpmVulnPostProcessing from './rpm-post-processing.ts';
 
 const bundler = vi.mocked(_bundler);
 const composer = vi.mocked(_composer);
@@ -47,6 +52,18 @@ vi.mock('../../../../modules/manager/batect-wrapper/index.ts');
 vi.mock('../../../../modules/manager/pep621/index.ts');
 vi.mock('../../../../modules/manager/pip-compile/index.ts');
 vi.mock('../../../../modules/manager/poetry/index.ts');
+
+const createMock = vi.fn();
+
+vi.mock('./rpm-vulnerabilities.ts', () => {
+  return {
+    RpmVulnerabilities: class {
+      static create() {
+        return createMock();
+      }
+    },
+  };
+});
 vi.mock('./auto-replace.ts');
 
 function expectPipCompilePackageAndLockFile(
@@ -2156,5 +2173,109 @@ describe('workers/repository/update/branch/get-updated', () => {
         stderr: expect.stringContaining('1.3.0'),
       });
     });
+  });
+});
+
+describe('workers/repository/update/branch/get-updated', () => {
+  const updateArtifact = {
+    packageFileName: 'file',
+    updatedDeps: [],
+    newPackageFileContent: 'content',
+    config: {},
+  };
+  const config: any = {
+    isLockFileMaintenance: false,
+    isVulnerabilityAlert: false,
+  };
+  const manager = 'npm';
+
+  it('calls updateArtifacts and returns result', async () => {
+    const mockUpdateArtifacts = vi
+      .fn()
+      .mockResolvedValue([
+        { file: { path: 'file', contents: 'abc', type: 'addition' } },
+      ]);
+    vi.spyOn(managerModule, 'get').mockReturnValue(mockUpdateArtifacts);
+    const result = await managerUpdateArtifacts(
+      manager,
+      updateArtifact,
+      config,
+    );
+    expect(mockUpdateArtifacts).toHaveBeenCalledWith(updateArtifact);
+    expect(result).toEqual([
+      { file: { path: 'file', contents: 'abc', type: 'addition' } },
+    ]);
+  });
+
+  it('returns null if updateArtifacts is not defined', async () => {
+    vi.spyOn(managerModule, 'get').mockReturnValue(undefined);
+    const result = await managerUpdateArtifacts(
+      manager,
+      updateArtifact,
+      config,
+    );
+    expect(result).toBeNull();
+  });
+
+  it('calls postProcessRPMs for rpm-lockfile manager', async () => {
+    const rpmConfig = {
+      isLockFileMaintenance: true,
+      isVulnerabilityAlert: true,
+    };
+    const mockUpdateArtifacts = vi
+      .fn()
+      .mockResolvedValue([
+        { file: { path: 'file', contents: 'abc', type: 'addition' } },
+      ]);
+    const mockPostProcess = vi
+      .spyOn(rpmVulnPostProcessing, 'postProcessRPMs')
+      .mockResolvedValue([
+        { file: { path: 'processed', contents: 'xyz', type: 'addition' } },
+      ]);
+    vi.spyOn(managerModule, 'get').mockReturnValue(mockUpdateArtifacts);
+    const result = await managerUpdateArtifacts(
+      'rpm-lockfile',
+      updateArtifact,
+      rpmConfig as any,
+    );
+    expect(mockUpdateArtifacts).toHaveBeenCalledWith(updateArtifact);
+    expect(mockPostProcess).toHaveBeenCalledWith(
+      [{ file: { path: 'file', contents: 'abc', type: 'addition' } }],
+      rpmConfig,
+    );
+    expect(result).toEqual([
+      { file: { path: 'processed', contents: 'xyz', type: 'addition' } },
+    ]);
+  });
+
+  it('calls postProcessRPMs for rpm-lockfile manager even without vulnerability alert', async () => {
+    const rpmConfig = {
+      isLockFileMaintenance: true,
+      isVulnerabilityAlert: false,
+    };
+    const mockUpdateArtifacts = vi
+      .fn()
+      .mockResolvedValue([
+        { file: { path: 'file', contents: 'abc', type: 'addition' } },
+      ]);
+    const mockPostProcess = vi
+      .spyOn(rpmVulnPostProcessing, 'postProcessRPMs')
+      .mockResolvedValue([
+        { file: { path: 'processed', contents: 'xyz', type: 'addition' } },
+      ]);
+    vi.spyOn(managerModule, 'get').mockReturnValue(mockUpdateArtifacts);
+    const result = await managerUpdateArtifacts(
+      'rpm-lockfile',
+      updateArtifact,
+      rpmConfig as any,
+    );
+    expect(mockUpdateArtifacts).toHaveBeenCalledWith(updateArtifact);
+    expect(mockPostProcess).toHaveBeenCalledWith(
+      [{ file: { path: 'file', contents: 'abc', type: 'addition' } }],
+      rpmConfig,
+    );
+    expect(result).toEqual([
+      { file: { path: 'processed', contents: 'xyz', type: 'addition' } },
+    ]);
   });
 });

@@ -5082,6 +5082,40 @@ Renovate's "rollback" feature exists to propose a downgrade to the next-highest 
 Renovate does not create these rollback PRs by default, so this functionality needs to be opted-into.
 We recommend you do this selectively with `packageRules` and not globally.
 
+## `rpmVulnerabilityAlerts`
+
+!!! warning
+  This is an experimental feature.
+
+Set `rpmVulnerabilityAlerts` to `true` to enable vulnerability alerts for RPM packages.
+
+When enabled, Renovate will check RPM dependencies for known vulnerabilities and create pull requests to update to fixed versions when available.
+
+## `rpmVulnerabilityAutomerge`
+
+!!! warning
+  This is an experimental feature.
+
+Set at what criticality level should RPM vulnerability PRs be automerged.
+
+Allowed values:
+
+- `'ALL'`: Automerge all RPM vulnerability updates
+- `'MEDIUM'`: Automerge RPM vulnerabilities with medium severity or higher
+- `'HIGH'`: Automerge RPM vulnerabilities with high severity or higher
+- `'CRITICAL'`: Automerge only critical RPM vulnerabilities
+
+Set to `null` (default) to disable automerging of RPM vulnerability PRs.
+
+Example:
+
+```json
+{
+  "rpmVulnerabilityAlerts": true,
+  "rpmVulnerabilityAutomerge": "HIGH"
+}
+```
+
 ## `schedule`
 
 The `schedule` option allows you to define times of the day, week or month when you are willing to allow Renovate to create branches.
