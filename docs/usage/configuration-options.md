@@ -1060,6 +1060,17 @@ For example, to use a SemVer-style versioning scheme when defining the `rubygems
 }
 ```
 
+## `containerVulnerabilityAlerts`
+
+!!! warning
+  This is an experimental feature.
+
+Set `containerVulnerabilityAlerts` to `true` to enable vulnerability alerts specifically for container images.
+
+When enabled, Renovate will check container dependencies for known vulnerabilities and create pull requests to update to fixed versions when available.
+
+This feature is separate from the general `osvVulnerabilityAlerts` option and focuses on container-specific vulnerability scanning.
+
 ## `customDatasources`
 
 Use `customDatasources` to fetch releases from APIs or statically hosted sites and Renovate has no own datasource.

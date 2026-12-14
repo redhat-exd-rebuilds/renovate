@@ -1,4 +1,4 @@
-import type { Osv } from '@renovatebot/osv-offline';
+import type { Osv } from '@mintmaker/osv-offline';
 import type { RenovateConfig } from '../../../config/types.ts';
 import type { PackageFile } from '../../../modules/manager/types.ts';
 import type { VersioningApi } from '../../../modules/versioning/index.ts';
@@ -14,6 +14,15 @@ export interface Vulnerability {
   versioning?: string;
   vulnerability: Osv.Vulnerability;
   affected: Osv.Affected;
+}
+
+export interface ContainerVulnerability {
+  config: RenovateConfig & PackageFile;
+  oldDigest: string;
+  newDigest: string;
+  depName: string;
+  vulnerability: Osv.Vulnerability;
+  datasource: string;
 }
 
 export interface DependencyVulnerabilities {

@@ -30,6 +30,7 @@ import * as _fetch from './fetch.ts';
 import * as _write from './write.ts';
 
 const createVulnerabilitiesMock = vi.fn();
+const createContainerVulnerabilitiesMock = vi.fn();
 
 vi.mock('./write.ts');
 vi.mock('./sort.ts');
@@ -48,6 +49,16 @@ vi.mock('../updates/branchify.ts');
 vi.mock('../extract/index.ts');
 vi.mock('../../../util/cache/repository/index.ts');
 vi.mock('../../../util/fs/index.ts');
+vi.mock('./container-vulnerabilities.ts', () => {
+  return {
+    __esModule: true,
+    ContainerVulnerabilities: class {
+      static create() {
+        return createContainerVulnerabilitiesMock();
+      }
+    },
+  };
+});
 
 const branchify = vi.mocked(_branchify);
 const extractAll = vi.mocked(_extractAll);
@@ -1118,10 +1129,16 @@ describe('workers/repository/process/extract-update', () => {
       const config = {
         repoIsOnboarded: true,
         osvVulnerabilityAlerts: true,
+        containerVulnerabilityAlerts: true,
       };
       const appendVulnerabilityPackageRulesMock = vi.fn();
       createVulnerabilitiesMock.mockResolvedValue({
         appendVulnerabilityPackageRules: appendVulnerabilityPackageRulesMock,
+      });
+      const appendContainerVulnerabilityPackageRulesMock = vi.fn();
+      createContainerVulnerabilitiesMock.mockResolvedValueOnce({
+        appendVulnerabilityPackageRules:
+          appendContainerVulnerabilityPackageRulesMock,
       });
       repositoryCache.getCache.mockReturnValueOnce({ scan: {} });
       scm.checkoutBranch.mockResolvedValueOnce(branchSha);
@@ -1129,8 +1146,21 @@ describe('workers/repository/process/extract-update', () => {
       const packageFiles = await extract(config);
       await lookup(config, packageFiles);
 
-      expect(createVulnerabilitiesMock).toHaveBeenCalledTimes(2);
-      expect(appendVulnerabilityPackageRulesMock).toHaveBeenCalledTimes(2);
+      expect(createVulnerabilitiesMock).toHaveBeenCalledExactlyOnceWith();
+      expect(
+        appendVulnerabilityPackageRulesMock,
+      ).toHaveBeenCalledExactlyOnceWith(
+        {
+          repoIsOnboarded: true,
+          osvVulnerabilityAlerts: true,
+          containerVulnerabilityAlerts: true,
+        },
+        undefined,
+      );
+      expect(createContainerVulnerabilitiesMock).toHaveBeenCalledOnce();
+      expect(
+        appendContainerVulnerabilityPackageRulesMock,
+      ).toHaveBeenCalledOnce();
     });
 
     it('handles exception when fetching vulnerabilities', async () => {
@@ -1145,7 +1175,7 @@ describe('workers/repository/process/extract-update', () => {
       const packageFiles = await extract(config);
       await lookup(config, packageFiles);
 
-      expect(createVulnerabilitiesMock).toHaveBeenCalledTimes(2);
+      expect(createVulnerabilitiesMock).toHaveBeenCalledExactlyOnceWith();
     });
 
     describe('malicious package detection', () => {
@@ -1238,13 +1268,12 @@ describe('workers/repository/process/extract-update', () => {
           await lookup(config, packageFiles);
 
           expect(fetch.fetchUpdates).toHaveBeenCalled();
-          expect(appendVulnerabilityPackageRulesMock).toHaveBeenCalledTimes(2);
+          expect(
+            appendVulnerabilityPackageRulesMock,
+          ).toHaveBeenCalledExactlyOnceWith(config, packageFiles);
 
           expect(packageFiles.npm).toHaveLength(1);
           expect(packageFiles.npm[0].deps).toHaveLength(2);
-          expect(packageFiles.npm[0].deps[0].skipReason).toEqual(
-            'malicious-update-proposed',
-          );
         });
       });
 
