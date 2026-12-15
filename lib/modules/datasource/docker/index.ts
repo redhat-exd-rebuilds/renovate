@@ -17,6 +17,7 @@ import {
 } from '../../../util/http/status.ts';
 import type { HttpResponse } from '../../../util/http/types.ts';
 import { hasKey } from '../../../util/object.ts';
+import { regEx } from '../../../util/regex.ts';
 import { type AsyncResult, Result } from '../../../util/result.ts';
 import { isDockerDigest } from '../../../util/string-match.ts';
 import { asTimestamp } from '../../../util/timestamp.ts';
@@ -1344,6 +1345,15 @@ export class DockerDatasource extends Datasource {
       }
       if (isNonEmptyString(labels[imageUrlLabel])) {
         ret.homepage = labels[imageUrlLabel];
+      }
+      if (registryHost === 'https://quay.io') {
+        const packageNameAbsolute = packageName
+          .split('/')
+          .slice(-1)
+          .join('/')
+          .replace(regEx(/^task-/), '');
+        ret.changelogUrl = `${ret.sourceUrl}/blob/main/task/${packageNameAbsolute}/CHANGELOG.md`;
+        ret.sourceDirectory = `task/${packageNameAbsolute}`;
       }
     }
     return ret;
