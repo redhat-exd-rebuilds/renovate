@@ -17,6 +17,7 @@ import {
 } from '../../../util/http/status.ts';
 import type { HttpResponse } from '../../../util/http/types.ts';
 import { hasKey } from '../../../util/object.ts';
+import { regEx } from '../../../util/regex.ts';
 import { type AsyncResult, Result } from '../../../util/result.ts';
 import { isDockerDigest } from '../../../util/string-match.ts';
 import { asTimestamp } from '../../../util/timestamp.ts';
@@ -199,6 +200,36 @@ export class DockerDatasource extends Datasource {
     }
   }
 
+  async getImageConfigFull(
+    registryHost: string,
+    dockerRepository: string,
+    configDigest: string,
+  ): Promise<HttpResponse | undefined> {
+    logger.debug(
+      `getImageConfigFull(${registryHost}, ${dockerRepository}, ${configDigest})`,
+    );
+
+    const headers = await getAuthHeaders(
+      this.http,
+      registryHost,
+      dockerRepository,
+    );
+    // istanbul ignore if: Should never happen
+    if (!headers) {
+      logger.warn('No docker auth found - returning');
+      return undefined;
+    }
+    const url = joinUrlParts(
+      registryHost,
+      'v2',
+      dockerRepository,
+      'blobs',
+      configDigest,
+    );
+    const result = await this.http.getText(url, { headers, noAuth: true });
+    return result;
+  }
+
   private async _getImageConfig(
     registryHost: string,
     dockerRepository: string,
@@ -301,7 +332,7 @@ export class DockerDatasource extends Datasource {
     );
   }
 
-  private async getConfigDigest(
+  async getConfigDigest(
     registry: string,
     dockerRepository: string,
     tag: string,
@@ -1314,6 +1345,15 @@ export class DockerDatasource extends Datasource {
       }
       if (isNonEmptyString(labels[imageUrlLabel])) {
         ret.homepage = labels[imageUrlLabel];
+      }
+      if (registryHost === 'https://quay.io') {
+        const packageNameAbsolute = packageName
+          .split('/')
+          .slice(-1)
+          .join('/')
+          .replace(regEx(/^task-/), '');
+        ret.changelogUrl = `${ret.sourceUrl}/blob/main/task/${packageNameAbsolute}/CHANGELOG.md`;
+        ret.sourceDirectory = `task/${packageNameAbsolute}`;
       }
     }
     return ret;

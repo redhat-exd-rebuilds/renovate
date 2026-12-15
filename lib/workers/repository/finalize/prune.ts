@@ -208,6 +208,42 @@ export async function pruneStaleBranches(
     logger.debug('No renovate branches found');
     return;
   }
+
+  if (config.parallelRunPruneStaleBranches) {
+    logger.debug('Filtering stale branches to only belong to the base branch');
+
+    let baseBranch = '';
+    if (config.baseBranches && config.baseBranches.length > 0) {
+      // for parallel run, baseBranches is set (through baseBranchPatterns)
+      // and it should only contain a single base branch
+      baseBranch = config.baseBranches[0];
+    } else {
+      // if no base branches are configured, use the first branch
+      // in the branch list, split by '/' and use the third segment
+      // as the base branch (following default pattern for MintMaker:
+      // "konflux/mintmaker/base-branch/..." or "konflux/references/base-branch")
+      baseBranch = branchList?.[0]?.split('/')[2] ?? '';
+    }
+
+    if (!baseBranch) {
+      logger.debug('No base branch found for this run - skipping pruning');
+      return;
+    }
+
+    logger.debug(`Base branch for pruning: ${baseBranch}`);
+
+    // look for a segment of branch name matching the base branch or the base branch duplicated
+    // this duplication happens when branchTopic is set to the base branch and at the same time
+    // the baseBranchPatterns includes more than one branch
+    const baseBranchDuplicated = `${baseBranch}-${baseBranch}`;
+    renovateBranches = renovateBranches.filter((branchName) => {
+      const segments = branchName.split('/');
+      return segments.some(
+        (segment) => segment === baseBranch || segment === baseBranchDuplicated,
+      );
+    });
+  }
+
   logger.debug(
     {
       branchList: branchList?.sort(),

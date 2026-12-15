@@ -3,6 +3,7 @@ import type {
   GroupConfig,
   LegacyAdminConfig,
   PostUpgradeTasks,
+  RPMVulnerabilityAutomerge,
   RenovateConfig,
   RenovateSharedConfig,
   UpdateType,
@@ -175,6 +176,7 @@ export interface BranchConfig
   automergeComment?: string;
   automergeLabel?: string;
   automergedPreviously?: boolean;
+  rpmVulnerabilityAutomerge?: RPMVulnerabilityAutomerge;
   baseBranch: string;
   branchAutomergeFailureMessage?: string;
 

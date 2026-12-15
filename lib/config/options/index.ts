@@ -2804,6 +2804,42 @@ const options: Readonly<RenovateOptions>[] = [
     experimentalIssues: [20542],
   },
   {
+    name: 'containerVulnerabilityAlerts',
+    scopes: ['repo'],
+    description: 'Enable vulnerability alerts for containers.',
+    type: 'boolean',
+    default: false,
+    experimental: true,
+    experimentalIssues: [20542],
+  },
+  {
+    name: 'rpmVulnerabilityAlerts',
+    scopes: ['repo'],
+    description: 'Enable vulnerability alerts for RPMs.',
+    type: 'boolean',
+    default: false,
+    experimental: true,
+    experimentalIssues: [20542],
+  },
+  {
+    name: 'rpmVulnerabilityAutomerge',
+    scopes: ['repo'],
+    description:
+      'Set at what criticality level should RPM vulnerability PRs be automerged.',
+    type: 'string',
+    default: null,
+    experimental: true,
+    allowedValues: ['ALL', 'MEDIUM', 'HIGH', 'CRITICAL'],
+  },
+  {
+    name: 'parallelRunPruneStaleBranches',
+    scopes: ['repo'],
+    description:
+      'Set to `true` to enable an alternative approach to pruning stale branches. In this approach, Renovate will only prune stale branches belonging to the one base branch it is renovating. pruneStaleBranches must be enabled for this to have any effect.',
+    type: 'boolean',
+    default: false,
+  },
+  {
     name: 'pruneBranchAfterAutomerge',
     scopes: sharedScopes,
     description: 'Set to `true` to enable branch pruning after automerging.',
@@ -3871,6 +3907,15 @@ const options: Readonly<RenovateOptions>[] = [
       'github',
       'gitlab',
     ],
+  },
+  {
+    name: 'requireTestsForPlatformAutomerge',
+    scopes: sharedScopes,
+    description:
+      'Require at least one CI test status check to be present before allowing automerge.',
+    type: 'boolean',
+    default: false,
+    stage: 'branch',
   },
   {
     name: 'userStrings',

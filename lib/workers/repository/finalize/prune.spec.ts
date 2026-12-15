@@ -364,5 +364,114 @@ describe('workers/repository/finalize/prune', () => {
       expect(scm.deleteBranch).toHaveBeenCalledTimes(0);
       expect(platform.updatePr).toHaveBeenCalledTimes(0);
     });
+
+    it('with parallelRunPruneStaleBranches and empty branchList uses config base and only prunes branches for that base', async () => {
+      config.parallelRunPruneStaleBranches = true;
+      config.branchList = [];
+      config.baseBranches = ['release'];
+      config.defaultBranch = 'main';
+      const mainBranch = 'renovate/konflux/main/gomod-update';
+      const releaseBranch = 'renovate/konflux/release/some-branch';
+      git.getBranchList.mockReturnValueOnce([mainBranch, releaseBranch]);
+      platform.findPr.mockResolvedValueOnce(
+        partial<Pr>({ title: 'Release PR' }),
+      );
+      platform.getPr.mockResolvedValueOnce(
+        partial<Pr>({ title: 'Release PR', state: 'open' }),
+      );
+      scm.isBranchModified.mockResolvedValueOnce(false);
+
+      await cleanup.pruneStaleBranches(config, config.branchList);
+
+      expect(git.getBranchList).toHaveBeenCalledTimes(1);
+      // Only release branch should be pruned; main's branch must not be touched
+      expect(platform.findPr).toHaveBeenCalledTimes(1);
+      expect(platform.findPr).toHaveBeenCalledWith(
+        expect.objectContaining({
+          branchName: releaseBranch,
+          state: 'open',
+        }),
+      );
+      expect(scm.deleteBranch).toHaveBeenCalledTimes(1);
+      expect(scm.deleteBranch).toHaveBeenCalledWith(releaseBranch);
+      expect(platform.updatePr).toHaveBeenCalledTimes(1);
+    });
+
+    it('with parallelRunPruneStaleBranches and empty branchList and no base in config returns without pruning', async () => {
+      config.parallelRunPruneStaleBranches = true;
+      config.branchList = [];
+      delete config.baseBranches;
+      delete config.baseBranch;
+      git.getBranchList.mockReturnValueOnce([
+        'renovate/konflux/main/gomod-update',
+        'renovate/konflux/release/some-branch',
+      ]);
+
+      await cleanup.pruneStaleBranches(config, config.branchList);
+
+      expect(git.getBranchList).toHaveBeenCalledTimes(1);
+      expect(platform.findPr).not.toHaveBeenCalled();
+      expect(scm.deleteBranch).not.toHaveBeenCalled();
+      expect(platform.updatePr).not.toHaveBeenCalled();
+    });
+
+    it('with parallelRunPruneStaleBranches and no baseBranches derives base from first branchList entry', async () => {
+      config.parallelRunPruneStaleBranches = true;
+      delete config.baseBranches;
+      config.defaultBranch = 'main';
+      const kept = 'renovate/konflux/release/kept';
+      const stale = 'renovate/konflux/release/stale';
+      const otherBase = 'renovate/konflux/main/other';
+      config.branchList = [kept];
+      git.getBranchList.mockReturnValueOnce([kept, stale, otherBase]);
+      platform.findPr.mockResolvedValueOnce(partial<Pr>({ title: 'stale PR' }));
+      platform.getPr.mockResolvedValueOnce(
+        partial<Pr>({ title: 'stale PR', state: 'open' }),
+      );
+
+      scm.isBranchModified.mockResolvedValueOnce(false);
+
+      await cleanup.pruneStaleBranches(config, config.branchList);
+
+      expect(platform.findPr).toHaveBeenCalledTimes(1);
+      expect(platform.findPr).toHaveBeenCalledWith(
+        expect.objectContaining({ branchName: stale, state: 'open' }),
+      );
+      expect(scm.deleteBranch).toHaveBeenCalledExactlyOnceWith(stale);
+    });
+
+    it('with parallelRunPruneStaleBranches prunes branch with duplicated base segment', async () => {
+      config.parallelRunPruneStaleBranches = true;
+      config.baseBranches = ['main'];
+      config.defaultBranch = 'main';
+      config.branchPrefix = 'konflux/mintmaker/';
+      config.branchList = [];
+      const duplicatedBaseBranch = 'konflux/mintmaker/main-main/dep-1.x';
+      const otherBaseBranch = 'konflux/mintmaker/release-release/dep-1.x';
+      git.getBranchList.mockReturnValueOnce([
+        duplicatedBaseBranch,
+        otherBaseBranch,
+      ]);
+      platform.findPr.mockResolvedValueOnce(partial<Pr>({ title: 'main PR' }));
+      platform.getPr.mockResolvedValueOnce(
+        partial<Pr>({ title: 'main PR', state: 'open' }),
+      );
+      scm.isBranchModified.mockResolvedValueOnce(false);
+
+      await cleanup.pruneStaleBranches(config, config.branchList);
+
+      expect(platform.findPr).toHaveBeenCalledTimes(1);
+      expect(platform.findPr).toHaveBeenCalledWith(
+        expect.objectContaining({
+          branchName: duplicatedBaseBranch,
+          state: 'open',
+          targetBranch: 'main',
+        }),
+      );
+      expect(scm.deleteBranch).toHaveBeenCalledExactlyOnceWith(
+        duplicatedBaseBranch,
+      );
+      expect(platform.updatePr).toHaveBeenCalledTimes(1);
+    });
   });
 });
